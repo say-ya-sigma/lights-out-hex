@@ -86,6 +86,27 @@ class HexGrid:
         """Check if coordinate is within the grid."""
         return coord in self._coord_to_index
 
+    def _get_adjacent_column_neighbors(
+        self, adjacent_col: int, row: int, my_length: int
+    ) -> List[HexCoord]:
+        """Get neighbors contributed by an adjacent column."""
+        if not 0 <= adjacent_col < len(self._col_lengths):
+            return []
+
+        adjacent_length = self._col_lengths[adjacent_col]
+        neighbor_rows = [row]
+
+        if adjacent_length > my_length:
+            neighbor_rows.append(row + 1)
+        elif adjacent_length < my_length and row > 0:
+            neighbor_rows.append(row - 1)
+
+        return [
+            HexCoord(adjacent_col, neighbor_row)
+            for neighbor_row in neighbor_rows
+            if 0 <= neighbor_row < adjacent_length
+        ]
+
     def _get_neighbor_coords(self, coord: HexCoord) -> List[HexCoord]:
         """Get neighboring coordinates in this column-based system.
 
@@ -113,35 +134,8 @@ class HexGrid:
         if row < my_length - 1:
             neighbors.append(HexCoord(col, row + 1))  # Below
 
-        # Left column (col - 1)
-        if col > 0:
-            left_length = self._col_lengths[col - 1]
-            if row < left_length:
-                neighbors.append(HexCoord(col - 1, row))  # Same row
-            # Diagonal depends on relative lengths
-            if left_length > my_length:
-                # Left column is longer: diagonal goes down (row+1)
-                if row + 1 < left_length:
-                    neighbors.append(HexCoord(col - 1, row + 1))
-            elif left_length < my_length:
-                # Left column is shorter: diagonal goes up (row-1)
-                if row > 0 and row - 1 < left_length:
-                    neighbors.append(HexCoord(col - 1, row - 1))
-
-        # Right column (col + 1)
-        if col < len(self._col_lengths) - 1:
-            right_length = self._col_lengths[col + 1]
-            if row < right_length:
-                neighbors.append(HexCoord(col + 1, row))  # Same row
-            # Diagonal depends on relative lengths
-            if right_length > my_length:
-                # Right column is longer: diagonal goes down (row+1)
-                if row + 1 < right_length:
-                    neighbors.append(HexCoord(col + 1, row + 1))
-            elif right_length < my_length:
-                # Right column is shorter: diagonal goes up (row-1)
-                if row > 0 and row - 1 < right_length:
-                    neighbors.append(HexCoord(col + 1, row - 1))
+        neighbors.extend(self._get_adjacent_column_neighbors(col - 1, row, my_length))
+        neighbors.extend(self._get_adjacent_column_neighbors(col + 1, row, my_length))
 
         return neighbors
 
