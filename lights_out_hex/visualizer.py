@@ -624,33 +624,40 @@ class LightsOutVisualizer:
             # Split solution into chasing steps and hardcoded steps
             chasing_end = self.chasing_steps_count
 
-            # Draw markers for remaining chasing steps (blue)
-            for i in range(self.animation_index, min(chasing_end, len(self.solution))):
-                idx = self.solution[i]
-                for cell in self.cells:
-                    if cell.index == idx:
-                        pygame.draw.circle(
-                            self.screen,
-                            COLOR_CHASING,  # Blue
-                            (int(cell.center[0]), int(cell.center[1])),
-                            int(cell.radius + 6),
-                            2,
-                        )
-                        break
+            # Collect remaining indices for each phase
+            remaining_chasing = set()
+            remaining_hardcoded = set()
 
-            # Draw markers for remaining hardcoded steps (red)
+            for i in range(self.animation_index, min(chasing_end, len(self.solution))):
+                remaining_chasing.add(self.solution[i])
+
             for i in range(max(self.animation_index, chasing_end), len(self.solution)):
-                idx = self.solution[i]
-                for cell in self.cells:
-                    if cell.index == idx:
-                        pygame.draw.circle(
-                            self.screen,
-                            COLOR_HARDCODED,  # Red
-                            (int(cell.center[0]), int(cell.center[1])),
-                            int(cell.radius + 6),
-                            2,
-                        )
-                        break
+                remaining_hardcoded.add(self.solution[i])
+
+            # Draw markers
+            for cell in self.cells:
+                in_chasing = cell.index in remaining_chasing
+                in_hardcoded = cell.index in remaining_hardcoded
+
+                if in_chasing and in_hardcoded:
+                    # Both phases - draw purple
+                    color = (150, 100, 200)  # Purple
+                elif in_chasing:
+                    # Only chasing - draw blue
+                    color = COLOR_CHASING
+                elif in_hardcoded:
+                    # Only hardcoded - draw red
+                    color = COLOR_HARDCODED
+                else:
+                    continue
+
+                pygame.draw.circle(
+                    self.screen,
+                    color,
+                    (int(cell.center[0]), int(cell.center[1])),
+                    int(cell.radius + 6),
+                    2,
+                )
 
         # Draw instructions
         instructions = ["Click cells to toggle", "R = Randomize, Esc = Quit"]
