@@ -21,6 +21,8 @@ COLOR_TEXT_DIM = (150, 150, 170)
 COLOR_BUTTON = (70, 130, 200)
 COLOR_BUTTON_HOVER = (90, 160, 230)
 COLOR_SOLVED = (100, 200, 100)
+COLOR_CHASING = (100, 150, 255)  # Blue for chasing steps
+COLOR_HARDCODED = (255, 100, 100)  # Red for hardcoded steps
 
 
 class Button:
@@ -82,6 +84,7 @@ class Cell:
         font: pygame.font.Font,
         show_indices: bool = False,
         show_solution: bool = False,
+        solution_color: Optional[Tuple[int, int, int]] = None,
     ):
         """Draw the circle on screen."""
         if is_on:
@@ -115,9 +118,10 @@ class Cell:
         # Draw solution indicator
         if show_solution:
             inner_radius = self.radius * 0.4
+            indicator_color = solution_color if solution_color else (255, 100, 100)
             pygame.draw.circle(
                 screen,
-                (255, 100, 100),
+                indicator_color,
                 (int(self.center[0]), int(self.center[1])),
                 int(inner_radius),
             )
@@ -150,6 +154,103 @@ class LightsOutVisualizer:
         (0, 0, 0, 0, 0, 0, 0): "Clear",
     }
 
+    # Hardcoded optimal solutions for each top row pattern
+    # Solutions are sorted top-to-bottom (row 0 first) for execution order
+    TOP_PATTERN_SOLUTIONS = {
+        (0, 0, 1, 0, 1, 0, 0): [
+            2,
+            6,
+            8,
+            11,
+            12,
+            14,
+            15,
+            17,
+            19,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+        ],
+        (1, 1, 0, 0, 0, 1, 1): [
+            0,
+            2,
+            7,
+            11,
+            12,
+            13,
+            15,
+            16,
+            20,
+            26,
+            27,
+            29,
+            30,
+            32,
+            36,
+        ],
+        (1, 1, 1, 0, 1, 1, 1): [2, 5, 7, 11, 14, 15, 21, 22, 24, 28, 29, 31, 32, 34],
+        (0, 1, 0, 1, 0, 1, 0): [
+            2,
+            4,
+            5,
+            7,
+            9,
+            12,
+            13,
+            17,
+            18,
+            20,
+            25,
+            26,
+            27,
+            29,
+            31,
+            32,
+            34,
+        ],
+        (1, 0, 0, 1, 0, 0, 1): [2, 4, 6, 8, 9, 13, 18, 19, 20, 21, 23, 28],
+        (0, 1, 1, 1, 1, 1, 0): [
+            1,
+            2,
+            3,
+            5,
+            6,
+            11,
+            12,
+            14,
+            16,
+            17,
+            18,
+            21,
+            31,
+            32,
+            33,
+            34,
+        ],
+        (1, 0, 1, 1, 1, 0, 1): [
+            4,
+            9,
+            11,
+            12,
+            13,
+            14,
+            15,
+            17,
+            18,
+            20,
+            21,
+            22,
+            24,
+            25,
+            26,
+            27,
+            28,
+        ],
+    }
+
     def __init__(self, game: LightsOutHex, cell_radius: int = 25):
         self.game = game
         self.grid = game.grid
@@ -164,6 +265,9 @@ class LightsOutVisualizer:
         self.last_animation_time = 0
         self.is_animating = False
         self.top_pattern_name: Optional[str] = None
+        self.chasing_steps_count: int = (
+            0  # Number of chasing steps before hardcoded solution
+        )
 
         # Initialize pygame
         pygame.init()
@@ -203,19 +307,19 @@ class LightsOutVisualizer:
         max_height = max_col_length * v_spacing + v_spacing  # Extra for offset
 
         # Add space for UI
-        self.grid_offset_x = 100
-        self.grid_offset_y = 220
-        self.width = int(max_width) + self.grid_offset_x * 2
-        self.height = int(max_height) + self.grid_offset_y + 200
+        self.grid_offset_x = 120
+        self.grid_offset_y = 260
+        self.width = int(max_width * 1.3) + self.grid_offset_x * 2
+        self.height = int(max_height * 1.3) + self.grid_offset_y + 220
 
     def _create_cells(self):
         """Create cell objects for each cell using vertical column layout."""
         side = self.grid.side_length
 
-        # Spacing between cells - use proper hexagon geometry
+        # Spacing between cells - use proper hexagon geometry with extra space
         hex_height = math.sqrt(3) * self.cell_radius
-        h_spacing = self.cell_radius * 1.5  # 3/4 of hex width
-        v_spacing = hex_height  # Full hex height
+        h_spacing = self.cell_radius * 1.5 * 1.3  # 3/4 of hex width + 30% extra
+        v_spacing = hex_height * 1.3  # Full hex height + 30% extra
 
         # Calculate grid center offset
         num_cols = 2 * side - 1
@@ -244,12 +348,12 @@ class LightsOutVisualizer:
 
     def _create_buttons(self):
         """Create UI buttons."""
-        button_y = self.height - 80
+        button_y = self.height - 140
         button_width = 100
         button_height = 35
         spacing = 10
 
-        start_x = (self.width - (button_width * 6 + spacing * 5)) // 2
+        start_x = (self.width - (button_width * 5 + spacing * 4)) // 2
 
         self.buttons = [
             Button(
@@ -281,19 +385,11 @@ class LightsOutVisualizer:
                 button_y,
                 button_width,
                 button_height,
-                "Auto",
-                self._auto_solve,
-            ),
-            Button(
-                start_x + (button_width + spacing) * 4,
-                button_y,
-                button_width,
-                button_height,
                 "Indices",
                 self._toggle_indices,
             ),
             Button(
-                start_x + (button_width + spacing) * 5,
+                start_x + (button_width + spacing) * 4,
                 button_y,
                 button_width,
                 button_height,
@@ -361,15 +457,31 @@ class LightsOutVisualizer:
             steps.append(above_idx)
             test_game.press(above_idx)
 
-        self.solution = steps if steps else []
-        self.show_solution = False
-
         # Detect top row pattern after chasing
         top_cells = self.game.grid.get_top_cells()
         top_pattern = tuple(
             int(test_game.state[self.game.grid.get_index(c)]) for c in top_cells
         )
         self.top_pattern_name = self.TOP_PATTERNS.get(top_pattern, "Unknown")
+
+        # Record number of chasing steps before adding hardcoded solution
+        self.chasing_steps_count = len(steps)
+
+        # If pattern has a hardcoded solution, use it
+        if top_pattern in self.TOP_PATTERN_SOLUTIONS:
+            # Add hardcoded solution steps to complete the solve
+            # Sort by row (top-to-bottom, row 0 first)
+            hardcoded_steps = sorted(
+                self.TOP_PATTERN_SOLUTIONS[top_pattern],
+                key=lambda idx: self.game.grid.get_coord(idx).row,
+            )
+            steps.extend(hardcoded_steps)
+            # Apply to test game to verify
+            for idx in hardcoded_steps:
+                test_game.press(idx)
+
+        self.solution = steps if steps else []
+        self.show_solution = False
 
         # Start animation immediately with 0.5s delay
         if self.solution:
@@ -506,6 +618,39 @@ class LightsOutVisualizer:
         # Draw buttons
         for button in self.buttons:
             button.draw(self.screen, self.font_medium)
+
+        # Draw step indicators during animation
+        if self.is_animating and self.solution:
+            # Split solution into chasing steps and hardcoded steps
+            chasing_end = self.chasing_steps_count
+
+            # Draw markers for remaining chasing steps (blue)
+            for i in range(self.animation_index, min(chasing_end, len(self.solution))):
+                idx = self.solution[i]
+                for cell in self.cells:
+                    if cell.index == idx:
+                        pygame.draw.circle(
+                            self.screen,
+                            COLOR_CHASING,  # Blue
+                            (int(cell.center[0]), int(cell.center[1])),
+                            int(cell.radius + 6),
+                            2,
+                        )
+                        break
+
+            # Draw markers for remaining hardcoded steps (red)
+            for i in range(max(self.animation_index, chasing_end), len(self.solution)):
+                idx = self.solution[i]
+                for cell in self.cells:
+                    if cell.index == idx:
+                        pygame.draw.circle(
+                            self.screen,
+                            COLOR_HARDCODED,  # Red
+                            (int(cell.center[0]), int(cell.center[1])),
+                            int(cell.radius + 6),
+                            2,
+                        )
+                        break
 
         # Draw instructions
         instructions = ["Click cells to toggle", "R = Randomize, Esc = Quit"]

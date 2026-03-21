@@ -10,13 +10,12 @@ class HexCoord:
 
     For side=4, columns are (from left):
     Col 0: 4 cells (rows 0-3)
-    Col 1: 3 cells (rows 0-2)
-    Col 2: 4 cells (rows 0-3)
-    Col 3: 3 cells (rows 0-2)
-    Col 4: 4 cells (rows 0-3)
-    Col 5: 3 cells (rows 0-2)
+    Col 1: 5 cells (rows 0-2)
+    Col 2: 6 cells (rows 0-3)
+    Col 3: 7 cells (rows 0-2)
+    Col 4: 6 cells (rows 0-3)
+    Col 5: 5 cells (rows 0-2)
     Col 6: 4 cells (rows 0-3)
-
     Row 0 is top, row increases downward.
     """
 
