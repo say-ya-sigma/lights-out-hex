@@ -138,6 +138,18 @@ class Cell:
 class LightsOutVisualizer:
     """Pygame-based visualizer for Lights Out Hex."""
 
+    # Top row pattern names
+    TOP_PATTERNS = {
+        (0, 0, 1, 0, 1, 0, 0): "Center Single",
+        (1, 1, 0, 0, 0, 1, 1): "Both Ends Pair",
+        (1, 1, 1, 0, 1, 1, 1): "All Except Center Gap",
+        (0, 1, 0, 1, 0, 1, 0): "Alternating",
+        (1, 0, 0, 1, 0, 0, 1): "Wings",
+        (0, 1, 1, 1, 1, 1, 0): "Center Block",
+        (1, 0, 1, 1, 1, 0, 1): "Double Wings",
+        (0, 0, 0, 0, 0, 0, 0): "Clear",
+    }
+
     def __init__(self, game: LightsOutHex, cell_radius: int = 25):
         self.game = game
         self.grid = game.grid
@@ -151,6 +163,7 @@ class LightsOutVisualizer:
         self.animation_delay = 300  # ms
         self.last_animation_time = 0
         self.is_animating = False
+        self.top_pattern_name: Optional[str] = None
 
         # Initialize pygame
         pygame.init()
@@ -351,6 +364,13 @@ class LightsOutVisualizer:
         self.solution = steps if steps else []
         self.show_solution = False
 
+        # Detect top row pattern after chasing
+        top_cells = self.game.grid.get_top_cells()
+        top_pattern = tuple(
+            int(test_game.state[self.game.grid.get_index(c)]) for c in top_cells
+        )
+        self.top_pattern_name = self.TOP_PATTERNS.get(top_pattern, "Unknown")
+
         # Start animation immediately with 0.5s delay
         if self.solution:
             self.animation_steps = self.solution.copy()
@@ -459,6 +479,14 @@ class LightsOutVisualizer:
                 f"Solution: {len(self.solution)} presses", True, COLOR_TEXT_DIM
             )
             self.screen.blit(sol_text, (self.width - 200, 60))
+
+        # Draw top row pattern name
+        if self.top_pattern_name:
+            pattern_text = self.font_medium.render(
+                f"Pattern: {self.top_pattern_name}", True, COLOR_SOLVED
+            )
+            pattern_rect = pattern_text.get_rect(center=(self.width // 2, 85))
+            self.screen.blit(pattern_text, pattern_rect)
 
         # Draw cells
         for cell in self.cells:
