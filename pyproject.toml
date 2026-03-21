@@ -1,0 +1,20 @@
+[project]
+name = "lights-out-hex"
+version = "0.1.0"
+description = "Hexagonal Lights Out puzzle simulator and solver"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pygame>=2.5.0"]
+
+[project.scripts]
+lights-out-hex = "lights_out_hex.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
